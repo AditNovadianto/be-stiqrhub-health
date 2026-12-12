@@ -460,11 +460,25 @@ export async function finishById(req, res) {
     if (result.notification?.email) {
       try {
         await sendTreatmentFinishedEmail({
+          // CUSTOMER
           email: result.notification.email,
           name: result.notification.name,
+
+          // HEALTH PASS
           healthPassId: result.notification.healthPassId,
+
+          // TREATMENT
           serviceName: result.notification.serviceName,
+          treatmentPrice: result.notification.treatmentPrice,
+
+          // PROVIDER & BRANCH
           providerName: result.notification.providerName,
+          branchName: result.notification.branchName,
+
+          // PAYMENT
+          totalPayment: result.notification.totalPayment,
+
+          // TREATMENT DATE
           treatmentDate: result.finished_at,
         });
 

@@ -1006,7 +1006,13 @@ export async function finishHealthPass({
 
           s.id_provider,
           s.name_service,
-          p.name_provider
+          s.price_service,
+
+          o.sub_total AS treatment_price,
+          o.total AS total_payment,
+
+          p.name_provider,
+          p.name_provider AS branch_name
 
         FROM health_passes hp
 
@@ -1148,8 +1154,13 @@ export async function finishHealthPass({
         email: healthPass.email_customer,
         name: healthPass.name_customer,
         healthPassId: healthPass.id_health_pass,
+
         serviceName: healthPass.name_service,
         providerName: healthPass.name_provider,
+
+        treatmentPrice: healthPass.treatment_price,
+        totalPayment: healthPass.total_payment,
+        branchName: healthPass.branch_name,
       },
     };
   } catch (error) {

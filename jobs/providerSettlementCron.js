@@ -55,10 +55,12 @@ export async function processPendingSettlements() {
 
   const [rows] = await db.query(
     `
-      SELECT id_provider_settlement
-      FROM provider_settlements
-      WHERE status = 'PENDING'
-      ORDER BY settlement_date ASC
+      SELECT ps.id_provider_settlement
+      FROM provider_settlements ps
+      WHERE ps.status = 'PENDING'
+        AND EXISTS (SELECT 1 FROM orders o WHERE o.id_provider_settlement=ps.id_provider_settlement AND o.payment_method='DANA')
+        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id_provider_settlement=ps.id_provider_settlement AND (o.payment_method IS NULL OR o.payment_method<>'DANA'))
+      ORDER BY ps.settlement_date ASC
       LIMIT 100
     `,
   );
@@ -252,7 +254,7 @@ export function startProviderSettlementCron() {
     },
   );
 
-  console.log("[SETTLEMENT] H+1 cron at 08:00 & 10:00 WIB");
+  console.log("[SETTLEMENT - DANA] H+1 cron at 08:00 & 10:00 WIB");
 
-  console.log("[SETTLEMENT] DANA inquiry every 15 minutes");
+  console.log("[SETTLEMENT - DANA] inquiry every 15 minutes");
 }

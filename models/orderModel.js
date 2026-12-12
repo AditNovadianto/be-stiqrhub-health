@@ -446,6 +446,8 @@ export async function getOrderById(id_order) {
         o.id_order,
         o.sub_total,
         o.total,
+        o.sub_total AS treatment_price,
+        o.total AS total_payment,
         o.payment_method,
         o.payment_status,
         o.order_status,
@@ -495,7 +497,10 @@ export async function getOrderById(id_order) {
         s.maps_service,
 
         s.id_provider,
-        p.name_provider
+        p.name_provider,
+        p.name_provider AS branch_name,
+        p.address_provider AS branch_address,
+        p.city_provider AS branch_city
 
       FROM orders o
 

@@ -35,6 +35,24 @@ const escapeHtml = (value) =>
       })[char],
   );
 
+const formatEmailAmount = (value) => {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return "-";
+  }
+
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount) || amount < 0) {
+    return "-";
+  }
+
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
 const emailLayout = (title, content) => `
   <div style="
     font-family: Arial, sans-serif;
@@ -478,6 +496,8 @@ export const sendHealthPassEmail = async ({
   orderId,
   serviceName,
   providerName,
+  branchName,
+  treatmentPrice,
   bookingAt,
   total,
   healthPassId,
@@ -505,32 +525,38 @@ export const sendHealthPassEmail = async ({
     }).format(date);
   };
 
-  const rupiah = new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  });
-
   const customerName = name || "Pengguna";
   const treatmentName = serviceName || "-";
   const clinicName = providerName || "-";
 
+  // Sementara fallback ke nama provider.
+  // Jika nama cabang spesifik tersedia, gunakan branchName.
+  const displayBranch = branchName || providerName || "-";
+
+  const formattedTreatmentPrice = formatEmailAmount(treatmentPrice);
+
+  const formattedTotalPayment = formatEmailAmount(total);
+
+  const formattedBookingDate = dateFormat(bookingAt);
+
+  const formattedExpiryDate = dateFormat(validUntil);
+
   const safeName = escapeHtml(customerName);
   const safeService = escapeHtml(treatmentName);
   const safeProvider = escapeHtml(clinicName);
+  const safeBranch = escapeHtml(displayBranch);
+
+  const safeTreatmentPrice = escapeHtml(formattedTreatmentPrice);
+
+  const safeTotal = escapeHtml(formattedTotalPayment);
 
   const safeHealthPassId = escapeHtml(String(healthPassId));
 
   const safeOrderId = escapeHtml(String(orderId ?? "-"));
 
-  const formattedBookingDate = dateFormat(bookingAt);
-  const formattedExpiryDate = dateFormat(validUntil);
-
   const safeBookingDate = escapeHtml(formattedBookingDate);
 
   const safeExpiryDate = escapeHtml(formattedExpiryDate);
-
-  const safeTotal = rupiah.format(Number(total) || 0);
 
   const qrBuffer = await QRCode.toBuffer(qrToken, {
     type: "png",
@@ -548,43 +574,35 @@ export const sendHealthPassEmail = async ({
     <html lang="id">
       <head>
         <meta charset="UTF-8" />
-
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1.0"
         />
-
         <title>
           Pembayaran Berhasil - STIQR Health
         </title>
       </head>
 
-      <body
-        style="
-          margin: 0;
-          padding: 0;
-          background-color: #F4F7FB;
-          font-family: Arial, Helvetica, sans-serif;
-          color: #172B4D;
-        "
-      >
+      <body style="
+        margin:0;
+        padding:0;
+        background:#F4F7FB;
+        font-family:Arial,Helvetica,sans-serif;
+        color:#172B4D;
+      ">
         <table
           role="presentation"
           cellpadding="0"
           cellspacing="0"
           border="0"
           width="100%"
-          style="background-color: #F4F7FB;"
+          style="background:#F4F7FB;"
         >
           <tr>
             <td
               align="center"
-              style="padding: 32px 16px;"
+              style="padding:32px 16px;"
             >
-              <!-- ================================= -->
-              <!-- MAIN EMAIL CONTAINER -->
-              <!-- ================================= -->
-
               <table
                 role="presentation"
                 cellpadding="0"
@@ -592,98 +610,71 @@ export const sendHealthPassEmail = async ({
                 border="0"
                 width="100%"
                 style="
-                  max-width: 600px;
-                  background-color: #FFFFFF;
-                  border: 1px solid #E2EAF3;
-                  border-radius: 16px;
+                  max-width:600px;
+                  background:#FFFFFF;
+                  border:1px solid #E2EAF3;
+                  border-radius:16px;
                 "
               >
                 <tr>
-                  <td
-                    style="
-                      padding: 40px 32px;
-                      font-size: 15px;
-                      line-height: 1.75;
-                      color: #172B4D;
-                    "
-                  >
-                    <!-- ================================= -->
-                    <!-- STIQR HEALTH LOGO -->
-                    <!-- ================================= -->
+                  <td style="
+                    padding:40px 30px;
+                    font-size:15px;
+                    line-height:1.75;
+                    color:#172B4D;
+                  ">
 
-                    <div
-                      style="
-                        margin: 0 0 32px;
-                        text-align: left;
-                      "
-                    >
+                    <!-- LOGO -->
+                    <div style="
+                      margin:0 0 32px;
+                      text-align:left;
+                    ">
                       <img
                         src="cid:${EMAIL_LOGO_CID}"
                         alt="STIQR Health"
                         width="115"
                         style="
-                          display: block;
-                          width: 115px;
-                          max-width: 100%;
-                          height: auto;
-                          border: 0;
+                          display:block;
+                          width:115px;
+                          max-width:100%;
+                          height:auto;
+                          border:0;
                         "
                       />
                     </div>
 
-                    <!-- ================================= -->
                     <!-- GREETING -->
-                    <!-- ================================= -->
-
-                    <p
-                      style="
-                        margin: 0 0 24px;
-                        font-size: 16px;
-                        color: #172B4D;
-                      "
-                    >
+                    <p style="
+                      margin:0 0 24px;
+                      font-size:16px;
+                    ">
                       Halo,
                       <strong>${safeName}</strong>.
                     </p>
 
-                    <!-- ================================= -->
                     <!-- PAYMENT SUCCESS -->
-                    <!-- ================================= -->
+                    <h2 style="
+                      margin:0 0 18px;
+                      font-size:20px;
+                      font-weight:700;
+                      color:#003A7A;
+                    ">
+                      Pembayaran Berhasil! 🎉
+                    </h2>
 
-                    <p
-                      style="
-                        margin: 0 0 22px;
-                        font-size: 17px;
-                        font-weight: 700;
-                        color: #003A7A;
-                      "
-                    >
-                      Pembayaran Health Pass kamu sudah
-                      berhasil! 🎉
+                    <p style="margin:0 0 20px;">
+                      Pembayaran Health Pass kamu
+                      telah berhasil diproses.
+                      Health Pass sekarang sudah
+                      siap digunakan.
                     </p>
 
-                    <p
-                      style="
-                        margin: 0 0 22px;
-                        font-size: 15px;
-                      "
-                    >
-                      Health Pass kamu sudah siap digunakan.
+                    <p style="margin:0 0 20px;">
+                      Berikut rincian pembelian
+                      treatment kamu:
                     </p>
 
-                    <p
-                      style="
-                        margin: 0 0 16px;
-                        font-size: 15px;
-                      "
-                    >
-                      Ini detail Health Pass kamu:
-                    </p>
-
-                    <!-- ================================= -->
-                    <!-- HEALTH PASS DETAILS -->
-                    <!-- ================================= -->
-
+                    <!-- TREATMENT DETAILS -->
                     <table
                       role="presentation"
                       cellpadding="0"
@@ -691,79 +682,99 @@ export const sendHealthPassEmail = async ({
                       border="0"
                       width="100%"
                       style="
-                        margin: 0 0 28px;
-                        background-color: #F5F9FF;
-                        border: 1px solid #DCEAFF;
-                        border-radius: 12px;
+                        margin:0 0 28px;
+                        background:#F5F9FF;
+                        border:1px solid #DCEAFF;
+                        border-radius:12px;
                       "
                     >
                       <tr>
-                        <td
-                          style="
-                            padding: 20px;
-                            font-size: 14px;
-                            line-height: 1.8;
-                            color: #172B4D;
-                          "
-                        >
-                          <!-- TREATMENT -->
+                        <td style="
+                          padding:22px 20px;
+                          font-size:14px;
+                          line-height:1.8;
+                        ">
 
-                          <p style="margin: 0 0 10px;">
-                            <strong>Treatment:</strong>
+                          <p style="
+                            margin:0 0 14px;
+                            font-size:15px;
+                            font-weight:700;
+                            color:#003A7A;
+                          ">
+                            Detail Pembelian
+                          </p>
+
+                          <p style="margin:0 0 10px;">
+                            <strong>
+                              Nama Treatment:
+                            </strong>
                             ${safeService}
                           </p>
 
-                          <!-- CLINIC -->
+                          <p style="margin:0 0 10px;">
+                            <strong>
+                              Harga Treatment:
+                            </strong>
+                            ${safeTreatmentPrice}
+                          </p>
 
-                          <p style="margin: 0 0 10px;">
+                          <p style="margin:0 0 10px;">
                             <strong>Klinik:</strong>
                             ${safeProvider}
                           </p>
 
-                          <!-- VALIDITY -->
+                          <p style="margin:0 0 10px;">
+                            <strong>Cabang:</strong>
+                            ${safeBranch}
+                          </p>
 
-                          <p style="margin: 0 0 10px;">
-                            <strong>Masa Berlaku:</strong>
-                            ${safeBookingDate} –
+                          <p style="margin:0 0 10px;">
+                            <strong>
+                              Masa Berlaku:
+                            </strong>
+                            ${safeBookingDate}
+                            –
                             ${safeExpiryDate}
                           </p>
 
-                          <!-- HEALTH PASS CODE -->
-
-                          <p style="margin: 0 0 10px;">
-                            <strong>Kode Health Pass:</strong>
-                            <span
-                              style="
-                                overflow-wrap: anywhere;
-                                color: #003A7A;
-                                font-weight: 700;
-                              "
-                            >
+                          <p style="margin:0 0 10px;">
+                            <strong>
+                              Kode Health Pass:
+                            </strong>
+                            <span style="
+                              color:#003A7A;
+                              font-weight:700;
+                              overflow-wrap:anywhere;
+                            ">
                               ${safeHealthPassId}
                             </span>
                           </p>
 
-                          <!-- ORDER ID -->
-
-                          <p style="margin: 0 0 10px;">
+                          <p style="margin:0 0 10px;">
                             <strong>Order ID:</strong>
                             ${safeOrderId}
                           </p>
 
-                          <!-- TOTAL PAYMENT -->
+                          <div style="
+                            margin:18px 0;
+                            border-top:1px solid #DCEAFF;
+                          "></div>
 
-                          <p style="margin: 0;">
-                            <strong>Total Pembayaran:</strong>
+                          <p style="
+                            margin:0;
+                            font-size:16px;
+                            font-weight:700;
+                            color:#003A7A;
+                          ">
+                            Total Pembayaran:
                             ${safeTotal}
                           </p>
+
                         </td>
                       </tr>
                     </table>
 
-                    <!-- ================================= -->
-                    <!-- HEALTH PASS QR CODE -->
-                    <!-- ================================= -->
-
+                    <!-- HEALTH PASS QR -->
                     <table
                       role="presentation"
                       cellpadding="0"
@@ -771,41 +782,36 @@ export const sendHealthPassEmail = async ({
                       border="0"
                       width="100%"
                       style="
-                        margin: 0 0 28px;
-                        border: 1px solid #DCEAFF;
-                        border-radius: 12px;
+                        margin:0 0 28px;
+                        border:1px solid #DCEAFF;
+                        border-radius:12px;
                       "
                     >
                       <tr>
                         <td
                           align="center"
                           style="
-                            padding: 24px 14px;
-                            text-align: center;
+                            padding:26px 15px;
+                            text-align:center;
                           "
                         >
-                          <h2
-                            style="
-                              margin: 0 0 12px;
-                              font-size: 17px;
-                              font-weight: 700;
-                              color: #003A7A;
-                            "
-                          >
+                          <h2 style="
+                            margin:0 0 12px;
+                            font-size:17px;
+                            color:#003A7A;
+                          ">
                             QR Health Pass Kamu
                           </h2>
 
-                          <p
-                            style="
-                              margin: 0 0 16px;
-                              font-size: 13px;
-                              line-height: 1.7;
-                              color: #526787;
-                            "
-                          >
-                            Tunjukkan QR Code ini kepada
-                            staf klinik untuk verifikasi
-                            kunjungan.
+                          <p style="
+                            margin:0 0 18px;
+                            font-size:13px;
+                            line-height:1.7;
+                            color:#526787;
+                          ">
+                            Tunjukkan QR Code ini
+                            kepada staf klinik
+                            untuk verifikasi kunjungan.
                           </p>
 
                           <img
@@ -814,92 +820,66 @@ export const sendHealthPassEmail = async ({
                             width="240"
                             height="240"
                             style="
-                              display: block;
-                              width: 240px;
-                              max-width: 100%;
-                              height: auto;
-                              margin: 0 auto 16px;
-                              border: 0;
+                              display:block;
+                              width:240px;
+                              max-width:100%;
+                              height:auto;
+                              margin:0 auto 16px;
+                              border:0;
                             "
                           />
 
-                          <p
-                            style="
-                              margin: 0;
-                              font-size: 13px;
-                              font-weight: 700;
-                              color: #003A7A;
-                              overflow-wrap: anywhere;
-                            "
-                          >
+                          <p style="
+                            margin:0;
+                            font-size:13px;
+                            font-weight:700;
+                            color:#003A7A;
+                            overflow-wrap:anywhere;
+                          ">
                             ${safeHealthPassId}
                           </p>
                         </td>
                       </tr>
                     </table>
 
-                    <!-- ================================= -->
                     <!-- VISIT INSTRUCTION -->
-                    <!-- ================================= -->
-
-                    <p
-                      style="
-                        margin: 0 0 26px;
-                        font-size: 15px;
-                        line-height: 1.8;
-                      "
-                    >
-                      Saat datang ke klinik, tunjukkan
-                      QR Health Pass kamu untuk di-scan
-                      atau berikan kode Health Pass kamu
-                      kepada staf untuk proses verifikasi
-                      kunjungan.
+                    <p style="
+                      margin:0 0 25px;
+                      font-size:15px;
+                      line-height:1.8;
+                    ">
+                      Saat datang ke klinik,
+                      tunjukkan QR Health Pass
+                      untuk di-scan atau berikan
+                      kode Health Pass kepada staf.
                     </p>
 
-                    <!-- ================================= -->
                     <!-- CLOSING -->
-                    <!-- ================================= -->
-
-                    <p
-                      style="
-                        margin: 0 0 38px;
-                        font-size: 15px;
-                      "
-                    >
+                    <p style="margin:0 0 28px;">
                       Selamat menikmati treatment
                       pilihanmu! 💚
                     </p>
 
-                    <!-- ================================= -->
-                    <!-- TAGLINE -->
-                    <!-- ================================= -->
-
-                    <p
-                      style="
-                        margin: 0 0 40px;
-                        font-size: 15px;
-                        font-style: italic;
-                        font-weight: 700;
-                        color: #003A7A;
-                      "
-                    >
-                      Sehat Lebih Dekat, Hidup Lebih Baik.
+                    <p style="
+                      margin:0 0 32px;
+                      font-size:15px;
+                      font-style:italic;
+                      font-weight:700;
+                      color:#003A7A;
+                    ">
+                      Sehat Lebih Dekat,
+                      Hidup Lebih Baik.
                     </p>
 
-                    <!-- ================================= -->
-                    <!-- SIGNATURE -->
-                    <!-- ================================= -->
-
-                    <p
-                      style="
-                        margin: 0;
-                        font-size: 17px;
-                        font-weight: 700;
-                        color: #003A7A;
-                      "
-                    >
+                    <p style="
+                      margin:0;
+                      font-size:17px;
+                      font-weight:700;
+                      color:#003A7A;
+                    ">
                       STIQR Health
                     </p>
+
                   </td>
                 </tr>
               </table>
@@ -915,24 +895,24 @@ export const sendHealthPassEmail = async ({
     "",
     `Halo, ${customerName}.`,
     "",
-    "Pembayaran Health Pass kamu sudah berhasil! 🎉",
+    "Pembayaran Health Pass kamu telah berhasil!",
     "",
-    "Health Pass kamu sudah siap digunakan.",
+    "Detail Pembelian:",
     "",
-    "Ini detail Health Pass kamu:",
-    "",
-    `- Treatment: ${treatmentName}`,
-    `- Klinik: ${clinicName}`,
-    `- Masa Berlaku: ${formattedBookingDate} – ${formattedExpiryDate}`,
-    `- Kode Health Pass: ${healthPassId}`,
-    `- Order ID: ${orderId ?? "-"}`,
-    `- Total Pembayaran: ${safeTotal}`,
+    `Nama Treatment: ${treatmentName}`,
+    `Harga Treatment: ${formattedTreatmentPrice}`,
+    `Klinik: ${clinicName}`,
+    `Cabang: ${displayBranch}`,
+    `Masa Berlaku: ${formattedBookingDate} - ${formattedExpiryDate}`,
+    `Kode Health Pass: ${healthPassId}`,
+    `Order ID: ${orderId ?? "-"}`,
+    `Total Pembayaran: ${formattedTotalPayment}`,
     "",
     "QR Health Pass terlampir pada email ini.",
     "",
-    "Saat datang ke klinik, tunjukkan QR Health Pass kamu untuk di-scan atau berikan kode Health Pass kamu kepada staf untuk proses verifikasi kunjungan.",
+    "Tunjukkan QR Health Pass kepada staf klinik saat kunjungan.",
     "",
-    "Selamat menikmati treatment pilihanmu! 💚",
+    "Selamat menikmati treatment pilihanmu!",
     "",
     "Sehat Lebih Dekat, Hidup Lebih Baik.",
     "",
@@ -953,7 +933,6 @@ export const sendHealthPassEmail = async ({
         contentType: "image/jpeg",
         contentDisposition: "inline",
       },
-
       {
         filename: "STIQR-Health-Pass.png",
         content: qrBuffer,
@@ -1291,16 +1270,26 @@ export async function sendTreatmentFinishedEmail({
   healthPassId,
   serviceName,
   providerName,
+  branchName,
+  treatmentPrice,
+  totalPayment,
   treatmentDate,
 }) {
   if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("Email pasien tidak valid");
   }
 
-  const safeName = escapeHtml(name || "Pengguna");
-  const safeService = escapeHtml(serviceName || "Layanan kesehatan");
-  const safeProvider = escapeHtml(providerName || "Klinik / Provider");
-  const safeHealthPass = escapeHtml(healthPassId || "-");
+  const customerName = name || "Pengguna";
+
+  const treatmentName = serviceName || "Layanan kesehatan";
+
+  const clinicName = providerName || "Klinik / Provider";
+
+  const displayBranch = branchName || providerName || "-";
+
+  const formattedTreatmentPrice = formatEmailAmount(treatmentPrice);
+
+  const formattedTotalPayment = formatEmailAmount(totalPayment);
 
   const date = treatmentDate ? new Date(treatmentDate) : null;
 
@@ -1310,9 +1299,26 @@ export async function sendTreatmentFinishedEmail({
           day: "numeric",
           month: "long",
           year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
           timeZone: "Asia/Jakarta",
         }).format(date)
       : "-";
+
+  const safeName = escapeHtml(customerName);
+
+  const safeService = escapeHtml(treatmentName);
+
+  const safeProvider = escapeHtml(clinicName);
+
+  const safeBranch = escapeHtml(displayBranch);
+
+  const safeTreatmentPrice = escapeHtml(formattedTreatmentPrice);
+
+  const safeTotalPayment = escapeHtml(formattedTotalPayment);
+
+  const safeHealthPass = escapeHtml(String(healthPassId || "-"));
 
   const safeDate = escapeHtml(formattedDate);
 
@@ -1321,9 +1327,13 @@ export async function sendTreatmentFinishedEmail({
     <html lang="id">
       <head>
         <meta charset="UTF-8" />
-        <meta name="viewport"
-          content="width=device-width, initial-scale=1.0" />
-        <title>Treatment Selesai - STIQR Health</title>
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1.0"
+        />
+        <title>
+          Treatment Selesai - STIQR Health
+        </title>
       </head>
 
       <body style="
@@ -1333,15 +1343,21 @@ export async function sendTreatmentFinishedEmail({
         font-family:Arial,Helvetica,sans-serif;
         color:#172B4D;
       ">
-        <table role="presentation"
+        <table
+          role="presentation"
           cellpadding="0"
           cellspacing="0"
           border="0"
-          width="100%">
+          width="100%"
+          style="background:#F4F7FB;"
+        >
           <tr>
-            <td align="center" style="padding:32px 16px;">
-
-              <table role="presentation"
+            <td
+              align="center"
+              style="padding:32px 16px;"
+            >
+              <table
+                role="presentation"
                 cellpadding="0"
                 cellspacing="0"
                 border="0"
@@ -1351,16 +1367,21 @@ export async function sendTreatmentFinishedEmail({
                   background:#FFFFFF;
                   border:1px solid #E2EAF3;
                   border-radius:16px;
-                ">
+                "
+              >
                 <tr>
                   <td style="
-                    padding:40px 32px;
+                    padding:40px 30px;
                     font-size:15px;
                     line-height:1.75;
+                    color:#172B4D;
                   ">
 
                     <!-- LOGO -->
-                    <div style="margin-bottom:32px;">
+                    <div style="
+                      margin:0 0 32px;
+                      text-align:left;
+                    ">
                       <img
                         src="cid:${EMAIL_LOGO_CID}"
                         alt="STIQR Health"
@@ -1368,6 +1389,7 @@ export async function sendTreatmentFinishedEmail({
                         style="
                           display:block;
                           width:115px;
+                          max-width:100%;
                           height:auto;
                           border:0;
                         "
@@ -1375,51 +1397,95 @@ export async function sendTreatmentFinishedEmail({
                     </div>
 
                     <!-- GREETING -->
-                    <p style="margin:0 0 24px;">
-                      Halo, <strong>${safeName}</strong>.
-                    </p>
-
-                    <!-- THANK YOU -->
                     <p style="
                       margin:0 0 24px;
                       font-size:16px;
-                      font-style:italic;
+                    ">
+                      Halo,
+                      <strong>${safeName}</strong>.
+                    </p>
+
+                    <!-- SUCCESS TITLE -->
+                    <h2 style="
+                      margin:0 0 20px;
+                      font-size:20px;
                       font-weight:700;
                       color:#003A7A;
-                      line-height:1.6;
+                    ">
+                      Treatment Kamu Telah Selesai! 💚
+                    </h2>
+
+                    <!-- DESCRIPTION -->
+                    <p style="
+                      margin:0 0 20px;
+                      font-size:15px;
+                      line-height:1.8;
                     ">
                       Terima kasih sudah menggunakan
                       Health Pass dari STIQR Health
-                      untuk menikmati treatment pilihanmu!
+                      untuk menikmati treatment pilihanmu.
                     </p>
 
-                    <p style="margin:0 0 16px;">
-                      Ini detail treatment kamu:
+                    <p style="margin:0 0 20px;">
+                      Berikut rincian treatment
+                      yang telah kamu selesaikan:
                     </p>
 
                     <!-- TREATMENT DETAILS -->
-                    <table role="presentation"
+                    <table
+                      role="presentation"
                       cellpadding="0"
                       cellspacing="0"
                       border="0"
                       width="100%"
                       style="
-                        margin-bottom:24px;
+                        margin:0 0 26px;
                         background:#F8FAFD;
                         border:1px solid #E2EAF3;
                         border-radius:12px;
-                      ">
+                      "
+                    >
                       <tr>
-                        <td style="padding:18px 20px;">
+                        <td style="
+                          padding:22px 20px;
+                          font-size:14px;
+                          line-height:1.8;
+                        ">
 
-                          <p style="margin:0 0 10px;">
-                            <strong>Health Pass:</strong>
-                            ${safeHealthPass}
+                          <p style="
+                            margin:0 0 14px;
+                            font-size:15px;
+                            font-weight:700;
+                            color:#003A7A;
+                          ">
+                            Detail Treatment
                           </p>
 
                           <p style="margin:0 0 10px;">
-                            <strong>Treatment:</strong>
+                            <strong>
+                              Kode Health Pass:
+                            </strong>
+                            <span style="
+                              color:#003A7A;
+                              font-weight:700;
+                              overflow-wrap:anywhere;
+                            ">
+                              ${safeHealthPass}
+                            </span>
+                          </p>
+
+                          <p style="margin:0 0 10px;">
+                            <strong>
+                              Nama Treatment:
+                            </strong>
                             ${safeService}
+                          </p>
+
+                          <p style="margin:0 0 10px;">
+                            <strong>
+                              Harga Treatment:
+                            </strong>
+                            ${safeTreatmentPrice}
                           </p>
 
                           <p style="margin:0 0 10px;">
@@ -1427,36 +1493,87 @@ export async function sendTreatmentFinishedEmail({
                             ${safeProvider}
                           </p>
 
-                          <p style="margin:0;">
-                            <strong>Tanggal Treatment:</strong>
+                          <p style="margin:0 0 10px;">
+                            <strong>Cabang:</strong>
+                            ${safeBranch}
+                          </p>
+
+                          <p style="margin:0 0 10px;">
+                            <strong>
+                              Tanggal Treatment:
+                            </strong>
                             ${safeDate}
+                          </p>
+
+                          <div style="
+                            margin:18px 0;
+                            border-top:1px solid #E2EAF3;
+                          "></div>
+
+                          <p style="
+                            margin:0;
+                            font-size:16px;
+                            font-weight:700;
+                            color:#003A7A;
+                          ">
+                            Total Pembayaran:
+                            ${safeTotalPayment}
                           </p>
 
                         </td>
                       </tr>
                     </table>
 
-                    <p style="margin:0 0 22px;">
+                    <!-- STATUS -->
+                    <div style="
+                      margin:0 0 26px;
+                      padding:16px 18px;
+                      background:#E8F8F0;
+                      border:1px solid #BDE8D1;
+                      border-radius:10px;
+                    ">
+                      <p style="
+                        margin:0;
+                        font-size:14px;
+                        font-weight:700;
+                        color:#087A4A;
+                      ">
+                        Status Treatment:
+                        Selesai
+                      </p>
+                    </div>
+
+                    <!-- THANK YOU -->
+                    <p style="
+                      margin:0 0 20px;
+                      font-size:15px;
+                      line-height:1.8;
+                    ">
                       Terima kasih telah mempercayakan
                       kebutuhan treatment kamu kepada
                       STIQR Health.
                     </p>
 
-                    <p style="margin:0 0 30px;">
-                      Yuk, nikmati pengalaman treatment
-                      lainnya dengan harga terbaik dari
-                      STIQR Health!
+                    <p style="
+                      margin:0 0 28px;
+                      font-size:15px;
+                      line-height:1.8;
+                    ">
+                      Yuk, nikmati pengalaman
+                      treatment lainnya dengan
+                      harga terbaik dari STIQR Health!
                     </p>
 
                     <!-- TAGLINE -->
                     <p style="
-                      margin:0 0 38px;
+                      margin:0 0 35px;
                       font-size:15px;
                       font-style:italic;
                       font-weight:700;
                       color:#003A7A;
                     ">
-                      Sehat Lebih Dekat, Hidup Lebih Baik.
+                      Sehat Lebih Dekat,
+                      Hidup Lebih Baik.
                     </p>
 
                     <!-- SIGNATURE -->
@@ -1472,7 +1589,6 @@ export async function sendTreatmentFinishedEmail({
                   </td>
                 </tr>
               </table>
-
             </td>
           </tr>
         </table>
@@ -1483,19 +1599,27 @@ export async function sendTreatmentFinishedEmail({
   const text = [
     "STIQR Health",
     "",
-    `Halo, ${name || "Pengguna"}.`,
+    `Halo, ${customerName}.`,
     "",
-    "Terima kasih sudah menggunakan Health Pass dari STIQR Health untuk menikmati treatment pilihanmu!",
+    "Treatment Kamu Telah Selesai!",
     "",
-    "Ini detail treatment kamu:",
-    `Health Pass: ${healthPassId || "-"}`,
-    `Treatment: ${serviceName || "-"}`,
-    `Klinik: ${providerName || "-"}`,
+    "Terima kasih sudah menggunakan Health Pass dari STIQR Health.",
+    "",
+    "Detail Treatment:",
+    "",
+    `Kode Health Pass: ${healthPassId || "-"}`,
+    `Nama Treatment: ${treatmentName}`,
+    `Harga Treatment: ${formattedTreatmentPrice}`,
+    `Klinik: ${clinicName}`,
+    `Cabang: ${displayBranch}`,
     `Tanggal Treatment: ${formattedDate}`,
+    `Total Pembayaran: ${formattedTotalPayment}`,
+    "",
+    "Status Treatment: Selesai",
     "",
     "Terima kasih telah mempercayakan kebutuhan treatment kamu kepada STIQR Health.",
     "",
-    "Yuk, nikmati pengalaman treatment lainnya dengan harga terbaik dari STIQR Health!",
+    "Yuk, nikmati pengalaman treatment lainnya dengan harga terbaik.",
     "",
     "Sehat Lebih Dekat, Hidup Lebih Baik.",
     "",

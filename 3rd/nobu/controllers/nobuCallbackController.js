@@ -45,15 +45,30 @@ const sendHealthPassNotification = async (orderId) => {
   const qrToken = generateQrToken(healthPass);
 
   await sendHealthPassEmail({
+    // CUSTOMER
     email: order.email_customer,
     name: order.name_customer,
+
+    // ORDER
     orderId: order.id_order,
+
+    // TREATMENT
     serviceName: order.name_service,
+    treatmentPrice: order.treatment_price,
+
+    // PROVIDER & BRANCH
     providerName: order.name_provider,
+    branchName: order.branch_name,
+
+    // BOOKING
     bookingAt: order.booking_at,
-    total: order.total,
-    healthPassId: healthPass.id_health_pass,
     validUntil: healthPass.valid_until,
+
+    // PAYMENT
+    total: order.total_payment,
+
+    // HEALTH PASS
+    healthPassId: healthPass.id_health_pass,
     qrToken,
   });
 };

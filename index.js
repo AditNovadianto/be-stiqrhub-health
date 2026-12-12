@@ -20,9 +20,11 @@ import providerBankAccountRoute from "./routes/providerBankAccountRoute.js";
 import providerSettlementRoute from "./routes/providerSettlementRoute.js";
 import userRoleRoute from "./routes/userRoleRoute.js";
 import bankCatalogRoute from "./routes/bankCatalogRoute.js";
+import nobuSettlementRoute from "./routes/nobuSettlementRoute.js";
 
 // Cron Job
 import { startProviderSettlementCron } from "./jobs/providerSettlementCron.js";
+import { startNobuSettlementCron } from "./jobs/nobuSettlementCron.js";
 
 // Dana Route
 import danaRoute from "./3rd/dana/routes/danaRoute.js";
@@ -84,6 +86,7 @@ app.use(providerGroupRoute);
 app.use(providerBankAccountRoute);
 app.use(providerSettlementRoute);
 app.use(bankCatalogRoute);
+app.use(nobuSettlementRoute);
 
 // Dana Route
 app.use("/api/dana", danaRoute);
@@ -100,4 +103,5 @@ app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 
   startProviderSettlementCron();
+  startNobuSettlementCron();
 });

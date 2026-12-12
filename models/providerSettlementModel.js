@@ -808,6 +808,8 @@ export async function getPayoutData(id) {
        AND pba.id_provider = ps.id_provider
 
       WHERE ps.id_provider_settlement = ?
+      AND EXISTS (SELECT 1 FROM orders guard_o WHERE guard_o.id_provider_settlement = ps.id_provider_settlement AND guard_o.payment_method = 'DANA')
+      AND NOT EXISTS (SELECT 1 FROM orders guard_other WHERE guard_other.id_provider_settlement = ps.id_provider_settlement AND (guard_other.payment_method IS NULL OR guard_other.payment_method <> 'DANA'))
 
       LIMIT 1
     `,
@@ -849,9 +851,11 @@ export async function getReconciliationPayoutData(id) {
         id_provider,
         status
 
-      FROM provider_settlements
+      FROM provider_settlements ps
 
-      WHERE id_provider_settlement = ?
+      WHERE ps.id_provider_settlement = ?
+      AND EXISTS (SELECT 1 FROM orders guard_o WHERE guard_o.id_provider_settlement = ps.id_provider_settlement AND guard_o.payment_method = 'DANA')
+      AND NOT EXISTS (SELECT 1 FROM orders guard_other WHERE guard_other.id_provider_settlement = ps.id_provider_settlement AND (guard_other.payment_method IS NULL OR guard_other.payment_method <> 'DANA'))
 
         AND status IN (
           'PROCESSING',
@@ -874,7 +878,7 @@ export async function getReconciliationPayoutData(id) {
 export async function markSubmitted(id, payoutReference = null) {
   const [result] = await db.query(
     `
-      UPDATE provider_settlements
+      UPDATE provider_settlements ps
 
       SET
         status = 'SUBMITTED',
@@ -885,7 +889,9 @@ export async function markSubmitted(id, payoutReference = null) {
             payout_reference
           )
 
-      WHERE id_provider_settlement = ?
+      WHERE ps.id_provider_settlement = ?
+      AND EXISTS (SELECT 1 FROM orders guard_o WHERE guard_o.id_provider_settlement = ps.id_provider_settlement AND guard_o.payment_method = 'DANA')
+      AND NOT EXISTS (SELECT 1 FROM orders guard_other WHERE guard_other.id_provider_settlement = ps.id_provider_settlement AND (guard_other.payment_method IS NULL OR guard_other.payment_method <> 'DANA'))
 
         AND status = 'PROCESSING'
     `,
@@ -902,11 +908,13 @@ export async function markSubmitted(id, payoutReference = null) {
 export async function markReview(id) {
   const [result] = await db.query(
     `
-      UPDATE provider_settlements
+      UPDATE provider_settlements ps
 
       SET status = 'REVIEW'
 
-      WHERE id_provider_settlement = ?
+      WHERE ps.id_provider_settlement = ?
+      AND EXISTS (SELECT 1 FROM orders guard_o WHERE guard_o.id_provider_settlement = ps.id_provider_settlement AND guard_o.payment_method = 'DANA')
+      AND NOT EXISTS (SELECT 1 FROM orders guard_other WHERE guard_other.id_provider_settlement = ps.id_provider_settlement AND (guard_other.payment_method IS NULL OR guard_other.payment_method <> 'DANA'))
 
         AND status IN (
           'PROCESSING',
@@ -929,7 +937,7 @@ export async function getReconciliationQueue() {
       SELECT
         id_provider_settlement
 
-      FROM provider_settlements
+      FROM provider_settlements ps
 
       WHERE status IN (
         'PROCESSING',
@@ -937,6 +945,8 @@ export async function getReconciliationQueue() {
         'REVIEW'
       )
 
+      AND EXISTS (SELECT 1 FROM orders guard_o WHERE guard_o.id_provider_settlement = ps.id_provider_settlement AND guard_o.payment_method = 'DANA')
+      AND NOT EXISTS (SELECT 1 FROM orders guard_other WHERE guard_other.id_provider_settlement = ps.id_provider_settlement AND (guard_other.payment_method IS NULL OR guard_other.payment_method <> 'DANA'))
       ORDER BY settlement_date ASC
 
       LIMIT 100
@@ -972,9 +982,11 @@ export async function finalizeSuccess(id, payoutReference = null) {
             net_amount,
             status
 
-          FROM provider_settlements
+          FROM provider_settlements ps
 
-          WHERE id_provider_settlement = ?
+          WHERE ps.id_provider_settlement = ?
+      AND EXISTS (SELECT 1 FROM orders guard_o WHERE guard_o.id_provider_settlement = ps.id_provider_settlement AND guard_o.payment_method = 'DANA')
+      AND NOT EXISTS (SELECT 1 FROM orders guard_other WHERE guard_other.id_provider_settlement = ps.id_provider_settlement AND (guard_other.payment_method IS NULL OR guard_other.payment_method <> 'DANA'))
 
           LIMIT 1
 
@@ -1046,7 +1058,7 @@ export async function finalizeSuccess(id, payoutReference = null) {
 
     const [updated] = await connection.query(
       `
-          UPDATE provider_settlements
+          UPDATE provider_settlements ps
 
           SET
             status = 'SUCCESS',
@@ -1057,7 +1069,9 @@ export async function finalizeSuccess(id, payoutReference = null) {
                 payout_reference
               )
 
-          WHERE id_provider_settlement = ?
+          WHERE ps.id_provider_settlement = ?
+      AND EXISTS (SELECT 1 FROM orders guard_o WHERE guard_o.id_provider_settlement = ps.id_provider_settlement AND guard_o.payment_method = 'DANA')
+      AND NOT EXISTS (SELECT 1 FROM orders guard_other WHERE guard_other.id_provider_settlement = ps.id_provider_settlement AND (guard_other.payment_method IS NULL OR guard_other.payment_method <> 'DANA'))
 
             AND status IN (
               'PROCESSING',
