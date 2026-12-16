@@ -605,6 +605,8 @@ export async function createDanaPayment({ idOrder, idCustomer, deviceId }) {
     ],
 
     additionalInfo: {
+      supportDeepLinkCheckoutUrl: "false",
+
       productCode: danaPaymentConfig.productCode,
 
       order: {
